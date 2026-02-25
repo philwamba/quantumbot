@@ -31,6 +31,11 @@ interface DoctorCheck {
     details: string
 }
 
+interface AuthCheck {
+    loggedIn: boolean
+    details: string
+}
+
 const QUANTUMBOT_VERSION = '1.0.0'
 const CLI_ART = String.raw`
 ⚛️  ____                  __                 ____        __
@@ -41,8 +46,91 @@ const CLI_ART = String.raw`
 `
 
 async function detectCli(bin: string): Promise<string | null> {
-    const result = await execa('which', [bin], { reject: false })
+    const lookupCommand = process.platform === 'win32' ? 'where' : 'which'
+    const result = await execa(lookupCommand, [bin], { reject: false })
     return result.exitCode === 0 ? result.stdout.trim() : null
+}
+
+async function runFirstSuccessful(
+    bin: string,
+    commandVariants: string[][],
+): Promise<{ ok: boolean; stdout: string; stderr: string }> {
+    for (const args of commandVariants) {
+        const result = await execa(bin, args, { reject: false })
+        if (result.exitCode === 0) {
+            return {
+                ok: true,
+                stdout: result.stdout,
+                stderr: result.stderr,
+            }
+        }
+    }
+
+    return { ok: false, stdout: '', stderr: '' }
+}
+
+async function detectCodexAuth(codexPath: string | null): Promise<AuthCheck> {
+    if (!codexPath) {
+        return {
+            loggedIn: false,
+            details: 'Codex CLI missing. Install it first.',
+        }
+    }
+
+    const result = await runFirstSuccessful('codex', [
+        ['auth', 'status'],
+        ['whoami'],
+    ])
+
+    if (result.ok) {
+        return {
+            loggedIn: true,
+            details: (result.stdout || result.stderr || 'logged in').trim(),
+        }
+    }
+
+    return {
+        loggedIn: false,
+        details: 'Not logged in. Run: codex auth login',
+    }
+}
+
+async function detectClaudeAuth(claudePath: string | null): Promise<AuthCheck> {
+    if (!claudePath) {
+        return {
+            loggedIn: false,
+            details: 'Claude CLI missing. Install it first.',
+        }
+    }
+
+    const result = await runFirstSuccessful('claude', [
+        ['auth', 'status'],
+        ['whoami'],
+    ])
+
+    if (result.ok) {
+        return {
+            loggedIn: true,
+            details: (result.stdout || result.stderr || 'logged in').trim(),
+        }
+    }
+
+    return {
+        loggedIn: false,
+        details: 'Not logged in. Run: claude setup-token (or claude auth login).',
+    }
+}
+
+function printOnboardRequirements(): void {
+    console.log(`\n⚛️ QuantumBot Onboarding Preflight
+
+Requirements:
+  1. Telegram bot token from @BotFather
+  2. Claude Code CLI installed and logged in
+  3. Codex CLI installed and logged in
+  4. git and rg installed
+  5. Workspace directory path ready
+`)
 }
 
 async function prompt(question: string, fallback?: string): Promise<string> {
@@ -74,6 +162,8 @@ async function runOnboard(opts: {
     installDaemon: boolean
     overwriteConfig: boolean
 }): Promise<void> {
+    printOnboardRequirements()
+
     const configPath = quantumbotConfigPath()
     const hasExistingConfig = fs.existsSync(configPath)
 
@@ -90,6 +180,24 @@ async function runOnboard(opts: {
     const token = await prompt('Telegram bot token')
     const claudePath = await detectCli('claude')
     const codexPath = await detectCli('codex')
+    const claudeAuth = await detectClaudeAuth(claudePath)
+    const codexAuth = await detectCodexAuth(codexPath)
+
+    console.log(`Claude CLI: ${claudePath ?? 'not detected'}`)
+    console.log(`Claude auth: ${claudeAuth.loggedIn ? 'OK' : 'MISSING'} - ${claudeAuth.details}`)
+    console.log(`Codex CLI: ${codexPath ?? 'not detected'}`)
+    console.log(`Codex auth: ${codexAuth.loggedIn ? 'OK' : 'MISSING'} - ${codexAuth.details}`)
+
+    if (!claudeAuth.loggedIn || !codexAuth.loggedIn) {
+        const proceed = await confirm(
+            'One or more worker CLIs are not logged in. Continue anyway?',
+        )
+        if (!proceed) {
+            console.log('Onboarding cancelled. Complete CLI login and rerun.')
+            return
+        }
+    }
+
     const workspaceDirectory = path.resolve(
         await prompt('Workspace directory', process.cwd()),
     )

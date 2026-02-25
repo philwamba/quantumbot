@@ -38,6 +38,67 @@ function workerFromSession(useValue: string): WorkerType {
     return useValue === 'claude' ? 'claude-code' : 'codex'
 }
 
+type NaturalIntent =
+    | { type: 'use'; worker: 'claude' | 'codex' }
+    | { type: 'repo_set'; repoPath: string }
+    | { type: 'task'; text: string }
+    | { type: 'run' }
+    | { type: 'status' }
+    | { type: 'logs' }
+    | { type: 'diff' }
+
+function parseNaturalIntent(input: string): NaturalIntent | null {
+    const text = input.trim()
+    const normalized = text.toLowerCase()
+
+    if (/(^|\b)(use|switch|set)\b.*\bcodex\b/.test(normalized)) {
+        return { type: 'use', worker: 'codex' }
+    }
+    if (/(^|\b)(use|switch|set)\b.*\bclaude\b/.test(normalized)) {
+        return { type: 'use', worker: 'claude' }
+    }
+
+    if (
+        /(^|\b)(run|execute|start|go ahead|do it)\b/.test(normalized) &&
+        !normalized.includes('status')
+    ) {
+        return { type: 'run' }
+    }
+
+    if (/(^|\b)(status|progress|state)\b/.test(normalized)) {
+        return { type: 'status' }
+    }
+    if (/(^|\b)(logs|log output)\b/.test(normalized)) {
+        return { type: 'logs' }
+    }
+    if (/(^|\b)(diff|changes|patch)\b/.test(normalized)) {
+        return { type: 'diff' }
+    }
+
+    const repoMatch =
+        text.match(
+            /(?:repo|repository|project)\s*(?:set|is|at|to)?\s*(\/[^\s]+|[A-Za-z]:\\[^\s]+)/i,
+        ) ?? text.match(/^(\/[^\s]+|[A-Za-z]:\\[^\s]+)$/)
+    if (repoMatch?.[1]) {
+        return { type: 'repo_set', repoPath: repoMatch[1] }
+    }
+
+    if (/(^|\b)(task|job|please)\b/.test(normalized)) {
+        const taskText = text
+            .replace(/^(task|job)\s*[:\-]?\s*/i, '')
+            .trim()
+        if (taskText.length >= 3) {
+            return { type: 'task', text: taskText }
+        }
+    }
+
+    if (text.length >= 3) {
+        return { type: 'task', text }
+    }
+
+    return null
+}
+
 export async function startBot(): Promise<void> {
     const config = loadConfig()
     const runner = new QuantumRunner()
@@ -61,6 +122,9 @@ export async function startBot(): Promise<void> {
             },
             'telegram command received',
         )
+        if (ctx.chat) {
+            await ctx.sendChatAction('typing').catch(() => undefined)
+        }
         await next()
     })
 
@@ -353,6 +417,154 @@ export async function startBot(): Promise<void> {
         }
         const job = runner.cancelJob(payload)
         await ctx.reply(job ? `Canceled ${job.id}` : 'Job not found.')
+    })
+
+    bot.on('text', async ctx => {
+        const message = ctx.message?.text?.trim() ?? ''
+        if (!message || message.startsWith('/')) {
+            return
+        }
+
+        const intent = parseNaturalIntent(message)
+        if (!intent) {
+            return
+        }
+
+        const chatId = String(ctx.chat.id)
+        const session = runner.getSession(chatId)
+        if (!session) {
+            await ctx.reply('Run /start first.')
+            return
+        }
+
+        if (intent.type === 'use') {
+            runner.upsertSession({
+                ...session,
+                workerType: workerFromSession(intent.worker),
+                updatedAt: nowIso(),
+            })
+            await ctx.reply(`Worker set to ${intent.worker}.`)
+            return
+        }
+
+        if (intent.type === 'repo_set') {
+            const resolvedPath = path.resolve(intent.repoPath)
+            runner.upsertSession({
+                ...session,
+                repoPath: resolvedPath,
+                updatedAt: nowIso(),
+            })
+            await ctx.reply(`Repository set: ${resolvedPath}`)
+            return
+        }
+
+        if (intent.type === 'task') {
+            runner.upsertSession({
+                ...session,
+                pendingTask: intent.text,
+                updatedAt: nowIso(),
+            })
+            await ctx.reply('Task recorded. Use /run to execute.')
+            return
+        }
+
+        if (intent.type === 'run') {
+            if (!session.pendingTask) {
+                await ctx.reply('No pending task. Tell me the task first.')
+                return
+            }
+            const policy = basePolicy(config.commandAllowlist)
+            if (session.mode === 'session') {
+                await runner.startSessionTerminal(chatId, session.repoPath)
+                const output = await runner.runSessionCommand(
+                    chatId,
+                    session.workerType,
+                    session.pendingTask,
+                    policy,
+                    session.repoPath,
+                )
+                runner.upsertSession({
+                    ...session,
+                    pendingTask: null,
+                    updatedAt: nowIso(),
+                })
+                await ctx.reply(
+                    `Session command output:\n${redactSecrets(output).slice(0, 3500)}`,
+                )
+                return
+            }
+
+            try {
+                const job = await runner.createJob({
+                    repoPath: session.repoPath,
+                    promptText: session.pendingTask,
+                    workerType: session.workerType,
+                    policyProfile: policy,
+                })
+                await ctx.reply(
+                    `Job ${job.id} created on ${job.branchName}. Running...`,
+                )
+                const completed = await runner.runJob(job.id)
+                runner.upsertSession({
+                    ...session,
+                    pendingTask: null,
+                    updatedAt: nowIso(),
+                })
+                await ctx.reply(
+                    [
+                        `Job ${completed.id} status: ${completed.status}`,
+                        `Worker: ${completed.workerType}`,
+                        `Branch: ${completed.branchName}`,
+                        `Worktree: ${completed.worktreePath}`,
+                        'Use /logs <job_id> and /diff <job_id> for artifacts.',
+                    ].join('\n'),
+                )
+            } catch (error) {
+                await ctx.reply(
+                    `Run failed: ${redactSecrets((error as Error).message)}`,
+                )
+            }
+            return
+        }
+
+        if (intent.type === 'status') {
+            const jobs = runner.listJobs(5)
+            if (jobs.length === 0) {
+                await ctx.reply('No jobs found.')
+                return
+            }
+            await ctx.reply(
+                jobs
+                    .map(job => `${job.id} | ${job.status} | ${job.workerType}`)
+                    .join('\n'),
+            )
+            return
+        }
+
+        if (intent.type === 'logs') {
+            const latest = runner.listJobs(1)[0]
+            if (!latest) {
+                await ctx.reply('No jobs found.')
+                return
+            }
+            const logs = runner.getJobLogs(latest.id)
+            await ctx.reply(
+                `Logs for ${latest.id}:\n${redactSecrets(logs).slice(0, 3500)}`,
+            )
+            return
+        }
+
+        if (intent.type === 'diff') {
+            const latest = runner.listJobs(1)[0]
+            if (!latest) {
+                await ctx.reply('No jobs found.')
+                return
+            }
+            const diff = runner.getJobDiff(latest.id)
+            await ctx.reply(
+                `Diff for ${latest.id}:\n${redactSecrets(diff).slice(0, 3500)}`,
+            )
+        }
     })
 
     await bot.launch()

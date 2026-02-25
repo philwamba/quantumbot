@@ -4,6 +4,8 @@ QuantumBot is a secure coding control plane for running external coding executor
 
 QuantumBot does not implement code changes itself. It receives instructions from a transport layer, prepares isolated execution context, runs the selected worker CLI, enforces policy, captures artifacts, and reports summaries.
 
+Natural-language transport handling is heuristic and local-first (rule-based intent mapping) to avoid extra model token burn for control messages.
+
 ## Boundaries
 
 - QuantumBot never edits project source files directly.
@@ -120,6 +122,12 @@ Wizard configures:
 - job mode vs session mode
 - config file at `~/.quantumbot/config.json`
 - optional daemon install
+
+Wizard preflight highlights required dependencies and checks login state for worker CLIs:
+
+- `codex` installed and authenticated (`codex auth login`)
+- `claude` installed and authenticated (`claude setup-token` or `claude auth login`)
+- if login is missing, onboarding warns and asks whether to continue
 
 ## Background Daemon
 
