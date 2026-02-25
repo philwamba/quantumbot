@@ -17,7 +17,7 @@ Natural-language transport handling is heuristic and local-first (rule-based int
 
 - `apps/bot`: current transport adapter (Telegram) and CLI (`quantumbot start`, `quantumbot onboard`)
 - `packages/core`: strict domain contracts (`WorkerRunPlan`, `WorkerResult`, job lifecycle)
-- `packages/runner`: job/session execution supervisor, git worktree orchestration
+- `packages/runner`: job/session execution supervisor, git branch/worktree orchestration
 - `packages/workers/claude-code`: Claude Code worker adapter
 - `packages/workers/codex`: Codex worker adapter
 - `packages/search`: ripgrep context pack generator (JSON + Markdown)
@@ -73,7 +73,9 @@ All command payloads are validated and audit-logged.
 
 Default policy:
 
-- PR-only workflow by design (branch + worktree per job)
+- branch-based workflow with configurable execution mode:
+  - `isolated`: branch + dedicated `.quantumbot-worktrees/...` worktree
+  - `inplace`: branch in the selected repository path (no extra worktree)
 - no auto-merge
 - command allowlist enforced
 - network disabled by default in policy profile
@@ -120,6 +122,7 @@ Wizard configures:
 - workspace directory
 - command allowlist
 - job mode vs session mode
+- execution mode (`inplace` or `isolated`)
 - config file at `~/.quantumbot/config.json`
 - optional daemon install
 

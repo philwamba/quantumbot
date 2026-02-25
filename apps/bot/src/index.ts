@@ -99,6 +99,47 @@ function parseNaturalIntent(input: string): NaturalIntent | null {
     return null
 }
 
+function between(
+    text: string,
+    startMarker: string,
+    endMarker: string,
+): string {
+    const start = text.indexOf(startMarker)
+    if (start === -1) {
+        return ''
+    }
+    const contentStart = start + startMarker.length
+    if (!endMarker) {
+        return text.slice(contentStart).trim()
+    }
+    const end = text.indexOf(endMarker, contentStart)
+    const contentEnd = end === -1 ? text.length : end
+    return text.slice(contentStart, contentEnd).trim()
+}
+
+function formatWorkerResponse(rawLogs: string): string {
+    const stdout = between(rawLogs, '---stdout---', '---stderr---')
+    const stderr = between(rawLogs, '---stderr---', '---commands---')
+    const testSummary = between(rawLogs, '---test-summary---', '')
+
+    const parts: string[] = []
+    if (testSummary) {
+        parts.push(`test_summary: ${testSummary}`)
+    }
+    if (stdout) {
+        parts.push(`stdout:\n${stdout}`)
+    }
+    if (stderr) {
+        parts.push(`stderr:\n${stderr}`)
+    }
+
+    if (parts.length === 0) {
+        return 'No worker output captured.'
+    }
+
+    return parts.join('\n\n')
+}
+
 export async function startBot(): Promise<void> {
     const config = loadConfig()
     const runner = new QuantumRunner()
@@ -311,6 +352,7 @@ export async function startBot(): Promise<void> {
                 promptText: session.pendingTask,
                 workerType: session.workerType,
                 policyProfile: policy,
+                executionMode: config.executionMode,
             })
             await ctx.reply(
                 `Job ${job.id} created on ${job.branchName}. Running...`,
@@ -330,6 +372,11 @@ export async function startBot(): Promise<void> {
                     `Worktree: ${completed.worktreePath}`,
                     'Use /logs <job_id> and /diff <job_id> for artifacts.',
                 ].join('\n'),
+            )
+            const logs = runner.getJobLogs(completed.id)
+            const workerResponse = formatWorkerResponse(logs)
+            await ctx.reply(
+                `Worker response:\n${redactSecrets(workerResponse).slice(0, 3500)}`,
             )
         } catch (error) {
             await ctx.reply(
@@ -500,6 +547,7 @@ export async function startBot(): Promise<void> {
                     promptText: session.pendingTask,
                     workerType: session.workerType,
                     policyProfile: policy,
+                    executionMode: config.executionMode,
                 })
                 await ctx.reply(
                     `Job ${job.id} created on ${job.branchName}. Running...`,
@@ -518,6 +566,11 @@ export async function startBot(): Promise<void> {
                         `Worktree: ${completed.worktreePath}`,
                         'Use /logs <job_id> and /diff <job_id> for artifacts.',
                     ].join('\n'),
+                )
+                const logs = runner.getJobLogs(completed.id)
+                const workerResponse = formatWorkerResponse(logs)
+                await ctx.reply(
+                    `Worker response:\n${redactSecrets(workerResponse).slice(0, 3500)}`,
                 )
             } catch (error) {
                 await ctx.reply(
