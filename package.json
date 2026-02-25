@@ -1,0 +1,52 @@
+{
+    "name": "quantumbot",
+    "version": "0.1.0",
+    "private": false,
+    "description": "QuantumBot Telegram control plane for Claude Code and Codex CLIs",
+    "license": "MIT",
+    "type": "module",
+    "packageManager": "pnpm@10.6.5",
+    "bin": {
+        "quantumbot": "bin/quantumbot"
+    },
+    "files": [
+        "apps",
+        "packages",
+        "bin",
+        "install.sh",
+        "install.ps1",
+        "Dockerfile",
+        "docker-compose.yml",
+        ".env.example",
+        "README.md"
+    ],
+    "engines": {
+        "node": ">=20.0.0"
+    },
+    "workspaces": [
+        "apps/*",
+        "packages/*",
+        "packages/workers/*"
+    ],
+    "scripts": {
+        "build": "pnpm -r build",
+        "dev": "pnpm --filter @quantumbot/bot dev",
+        "lint": "eslint .",
+        "test": "vitest run",
+        "typecheck": "tsc -b",
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "prepare": "pnpm run build"
+    },
+    "devDependencies": {
+        "@types/node": "^22.13.10",
+        "@typescript-eslint/eslint-plugin": "^8.25.0",
+        "@typescript-eslint/parser": "^8.25.0",
+        "eslint": "^9.21.0",
+        "eslint-config-prettier": "^10.0.2",
+        "prettier": "^3.5.2",
+        "tsup": "^8.4.0",
+        "typescript": "^5.8.2",
+        "vitest": "^3.0.8"
+    }
+}

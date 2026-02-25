@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+**/dist/
+**/.turbo/
+coverage/
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Runtime state and local data
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.quantumbot/
+
+# Git worktrees/artifacts produced by QuantumBot
+**/.quantumbot-worktrees/
+**/.quantumbot/
+
+# Test artifacts
+.nyc_output/
+
+# Package manager lockfiles not used in this repo
+package-lock.json
+yarn.lock
+
+# Temporary files
+*.tmp
+*.swp

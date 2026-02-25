@@ -1,0 +1,15 @@
+[Unit]
+Description=QuantumBot Telegram Relay
+After=network.target
+
+[Service]
+Type=simple
+ExecStart={{BIN_PATH}} start --foreground
+Restart=on-failure
+RestartSec=5
+Environment=NODE_ENV=production
+StandardOutput=append:{{QB_HOME}}/logs/daemon.out.log
+StandardError=append:{{QB_HOME}}/logs/daemon.err.log
+
+[Install]
+WantedBy=default.target

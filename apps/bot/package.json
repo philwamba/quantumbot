@@ -1,0 +1,27 @@
+{
+    "name": "@quantumbot/bot",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "scripts": {
+        "build": "tsup src/index.ts src/cli.ts --format esm && tsc --emitDeclarationOnly --declaration --project tsconfig.json --outDir dist",
+        "dev": "tsx src/cli.ts start",
+        "start": "node dist/cli.js"
+    },
+    "dependencies": {
+        "@quantumbot/core": "workspace:*",
+        "@quantumbot/installer": "workspace:*",
+        "@quantumbot/runner": "workspace:*",
+        "@quantumbot/security": "workspace:*",
+        "@quantumbot/utils": "workspace:*",
+        "chalk": "^5.4.1",
+        "execa": "^9.5.2",
+        "telegraf": "^4.16.3",
+        "zod": "^3.24.2"
+    },
+    "devDependencies": {
+        "tsx": "^4.19.3"
+    }
+}

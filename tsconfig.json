@@ -1,0 +1,15 @@
+{
+    "files": [],
+    "references": [
+        { "path": "packages/core" },
+        { "path": "packages/utils" },
+        { "path": "packages/security" },
+        { "path": "packages/storage" },
+        { "path": "packages/search" },
+        { "path": "packages/installer" },
+        { "path": "packages/workers/claude-code" },
+        { "path": "packages/workers/codex" },
+        { "path": "packages/runner" },
+        { "path": "apps/bot" }
+    ]
+}
