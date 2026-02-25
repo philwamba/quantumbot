@@ -17,6 +17,9 @@ export type JobStatus = z.infer<typeof JobStatusSchema>
 export const RunModeSchema = z.enum(['job', 'session'])
 export type RunMode = z.infer<typeof RunModeSchema>
 
+export const ExecutionModeSchema = z.enum(['isolated', 'inplace'])
+export type ExecutionMode = z.infer<typeof ExecutionModeSchema>
+
 export const PolicyProfileSchema = z.object({
     commandAllowlist: z.array(z.string()).min(1),
     blockedPathPatterns: z.array(z.string()).default([]),
@@ -115,6 +118,7 @@ export const OnboardConfigSchema = z.object({
     workspaceDirectory: z.string(),
     commandAllowlist: z.array(z.string()).min(1),
     mode: RunModeSchema,
+    executionMode: ExecutionModeSchema.default('inplace'),
     installDaemon: z.boolean().default(false),
     claudePath: z.string().nullable(),
     codexPath: z.string().nullable(),

@@ -206,6 +206,10 @@ async function runOnboard(opts: {
         'claude code,codex exec,git status,git diff,git log,git add,git commit,pnpm test,pnpm run test',
     )
     const modeInput = await prompt('Mode (job/session)', 'job')
+    const executionModeInput = await prompt(
+        'Execution mode (inplace/isolated)',
+        'inplace',
+    )
     const workerInput = await prompt(
         'Default worker (claude-code/codex)',
         claudePath ? 'claude-code' : 'codex',
@@ -220,6 +224,7 @@ async function runOnboard(opts: {
             .map(s => s.trim())
             .filter(Boolean),
         mode: modeInput === 'session' ? 'session' : 'job',
+        executionMode: executionModeInput === 'isolated' ? 'isolated' : 'inplace',
         installDaemon: opts.installDaemon,
         claudePath,
         codexPath,

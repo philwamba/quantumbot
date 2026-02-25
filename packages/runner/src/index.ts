@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import type {
     ApprovalRecord,
+    ExecutionMode,
     Job,
     JobStatus,
     PolicyProfile,
@@ -32,6 +33,7 @@ export interface JobRequest {
     promptText: string
     workerType: WorkerType
     policyProfile: PolicyProfile
+    executionMode?: ExecutionMode
 }
 
 export interface RunnerArtifacts {
@@ -121,20 +123,33 @@ export class QuantumRunner {
         const id = crypto.randomUUID()
         const branchSuffix = sanitizeBranchName(request.promptText || id)
         const branchName = `quantumbot/${id.slice(0, 8)}-${branchSuffix || 'task'}`
-        const worktreePath = path.join(
-            request.repoPath,
-            '.quantumbot-worktrees',
-            id,
-        )
+        const executionMode = request.executionMode ?? 'isolated'
+        const worktreePath =
+            executionMode === 'inplace'
+                ? request.repoPath
+                : path.join(request.repoPath, '.quantumbot-worktrees', id)
 
-        ensureDir(path.dirname(worktreePath))
+        if (executionMode === 'isolated') {
+            ensureDir(path.dirname(worktreePath))
+        }
 
         const git = simpleGit(request.repoPath)
         await git.fetch().catch(() => undefined)
         const currentBranch = (
             await git.revparse(['--abbrev-ref', 'HEAD'])
         ).trim()
-        await git.raw(['worktree', 'add', '-b', branchName, worktreePath, currentBranch])
+        if (executionMode === 'inplace') {
+            await git.checkoutBranch(branchName, currentBranch)
+        } else {
+            await git.raw([
+                'worktree',
+                'add',
+                '-b',
+                branchName,
+                worktreePath,
+                currentBranch,
+            ])
+        }
 
         const now = nowIso()
         const job: Job = {
