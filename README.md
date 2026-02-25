@@ -1,28 +1,36 @@
 # ⚛️ QuantumBot
 
-QuantumBot is a Telegram control plane for Claude Code CLI and OpenAI Codex CLI.
+QuantumBot is a secure coding control plane for running external coding executors through governed workflows.
 
-QuantumBot does not implement code changes itself. It receives Telegram instructions, prepares isolated execution context, runs the selected worker CLI, enforces policy, captures artifacts, and reports summaries.
+QuantumBot does not implement code changes itself. It receives instructions from a transport layer, prepares isolated execution context, runs the selected worker CLI, enforces policy, captures artifacts, and reports summaries.
 
 ## Boundaries
 
 - QuantumBot never edits project source files directly.
-- Only worker CLIs (`claude` or `codex`) are allowed to perform code edits or run build/test/lint commands.
+- Only worker CLIs are allowed to perform code edits or run build/test/lint commands.
 - QuantumBot does not plan implementation or run autonomous coding loops.
 - QuantumBot scope is coding workflows only.
 
 ## Architecture
 
-- `apps/bot`: Telegram entrypoint and CLI (`quantumbot start`, `quantumbot onboard`)
+- `apps/bot`: current transport adapter (Telegram) and CLI (`quantumbot start`, `quantumbot onboard`)
 - `packages/core`: strict domain contracts (`WorkerRunPlan`, `WorkerResult`, job lifecycle)
 - `packages/runner`: job/session execution supervisor, git worktree orchestration
-- `packages/workers/claude-code`: Claude worker adapter
+- `packages/workers/claude-code`: Claude Code worker adapter
 - `packages/workers/codex`: Codex worker adapter
 - `packages/search`: ripgrep context pack generator (JSON + Markdown)
 - `packages/storage`: SQLite persistence for jobs, sessions, audit trail
 - `packages/security`: policy checks and output redaction
 - `packages/installer`: daemon install helpers + templates
 - `bin/quantumbot`: global CLI shim
+
+## Integration Model
+
+- Transport adapters receive user requests and map them to QuantumBot actions.
+- Worker adapters execute external coding engines through a strict interface.
+- Current transport: Telegram (`apps/bot`).
+- Current workers: Claude Code CLI and Codex CLI.
+- Additional transports/workers can be added by implementing package-level adapters; QuantumBot core behavior remains unchanged.
 
 ## Job Lifecycle
 
@@ -41,7 +49,7 @@ Each job stores:
 - timestamps
 - full audit events
 
-## Telegram Commands
+## Telegram Commands (Current Transport)
 
 - `/start`
 - `/help`
@@ -191,3 +199,9 @@ pnpm add -g .
 quantumbot onboard
 quantumbot start
 ```
+
+## Notes on Scope
+
+- QuantumBot is transport-agnostic at the architecture level.
+- QuantumBot is worker-agnostic at the execution interface level.
+- The current repository implementation includes Telegram transport and Claude/Codex workers.

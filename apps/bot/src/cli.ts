@@ -32,6 +32,13 @@ interface DoctorCheck {
 }
 
 const QUANTUMBOT_VERSION = '1.0.0'
+const CLI_ART = String.raw`
+⚛️  ____                  __                 ____        __
+   / __ \__  ______ _____/ /___  ____ ___   / __ )____  / /_
+  / / / / / / / __ \`/ __  / __ \/ __ \`__ \ / __  / __ \/ __/
+ / /_/ / /_/ / /_/ / /_/ / /_/ / / / / / // /_/ / /_/ / /_
+/_____/\__,_/\__,_/\__,_/\____/_/ /_/ /_(_)_____/\____/\__/
+`
 
 async function detectCli(bin: string): Promise<string | null> {
     const result = await execa('which', [bin], { reject: false })
@@ -285,7 +292,8 @@ async function runDoctor(): Promise<void> {
 }
 
 function printHelp(): void {
-    console.log(`⚛️ QuantumBot CLI
+    console.log(`${CLI_ART}
+⚛️ QuantumBot CLI v${QUANTUMBOT_VERSION}
 
 Commands:
   quantumbot onboard [--install-daemon] [--overwrite-config]
