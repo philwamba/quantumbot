@@ -31,6 +31,8 @@ interface DoctorCheck {
     details: string
 }
 
+const QUANTUMBOT_VERSION = '1.0.0'
+
 async function detectCli(bin: string): Promise<string | null> {
     const result = await execa('which', [bin], { reject: false })
     return result.exitCode === 0 ? result.stdout.trim() : null
@@ -299,6 +301,11 @@ Commands:
 async function main(): Promise<void> {
     const [, , command = 'help', ...args] = process.argv
     const parsed = parseArgs(args)
+
+    if (command === '--version' || command === '-v' || command === 'version') {
+        console.log(QUANTUMBOT_VERSION)
+        return
+    }
 
     if (command === 'onboard') {
         await runOnboard({

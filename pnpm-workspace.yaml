@@ -1,4 +1,8 @@
 packages:
-    - 'apps/*'
-    - 'packages/*'
-    - 'packages/workers/*'
+  - apps/*
+  - packages/*
+  - packages/workers/*
+onlyBuiltDependencies:
+  - better-sqlite3
+  - esbuild
+  - node-pty
