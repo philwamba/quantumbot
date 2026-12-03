@@ -73,9 +73,9 @@ All command payloads are validated and audit-logged.
 
 Default policy:
 
-- branch-based workflow with configurable execution mode:
-  - `isolated`: branch + dedicated `.quantumbot-worktrees/...` worktree
-  - `inplace`: branch in the selected repository path (no extra worktree)
+- branch-based workflow with configurable `executionMode` setting (default: `inplace`):
+  - `inplace`: creates a task branch in the repository and works directly in it (default)
+  - `isolated`: creates a task branch + dedicated `.quantumbot-worktrees/...` worktree
 - no auto-merge
 - command allowlist enforced
 - network disabled by default in policy profile

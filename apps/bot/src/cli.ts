@@ -6,7 +6,7 @@ import readline from 'node:readline/promises'
 import { stdin as input, stdout as output } from 'node:process'
 
 import type { OnboardConfig } from '@quantumbot/core'
-import { OnboardConfigSchema } from '@quantumbot/core'
+import { ExecutionModeSchema, OnboardConfigSchema, RunModeSchema } from '@quantumbot/core'
 import {
     daemonLogPaths,
     daemonStatus,
@@ -146,6 +146,21 @@ async function confirm(question: string): Promise<boolean> {
     return answer === 'y' || answer === 'yes'
 }
 
+async function promptWithValidation<T>(
+    question: string,
+    fallback: string,
+    schema: { safeParse: (val: string) => { success: boolean; data?: T } },
+): Promise<T> {
+    while (true) {
+        const input = await prompt(question, fallback)
+        const result = schema.safeParse(input)
+        if (result.success) {
+            return result.data as T
+        }
+        console.log(`Invalid value "${input}". Please try again.`)
+    }
+}
+
 function parseArgs(args: string[]): {
     installDaemon: boolean
     overwriteConfig: boolean
@@ -205,10 +220,15 @@ async function runOnboard(opts: {
         'Command allowlist (comma-separated prefixes)',
         'claude code,codex exec,git status,git diff,git log,git add,git commit,pnpm test,pnpm run test',
     )
-    const modeInput = await prompt('Mode (job/session)', 'job')
-    const executionModeInput = await prompt(
+    const mode = await promptWithValidation(
+        'Mode (job/session)',
+        'job',
+        RunModeSchema,
+    )
+    const executionMode = await promptWithValidation(
         'Execution mode (inplace/isolated)',
         'inplace',
+        ExecutionModeSchema,
     )
     const workerInput = await prompt(
         'Default worker (claude-code/codex)',
@@ -223,8 +243,8 @@ async function runOnboard(opts: {
             .split(',')
             .map(s => s.trim())
             .filter(Boolean),
-        mode: modeInput === 'session' ? 'session' : 'job',
-        executionMode: executionModeInput === 'isolated' ? 'isolated' : 'inplace',
+        mode,
+        executionMode,
         installDaemon: opts.installDaemon,
         claudePath,
         codexPath,

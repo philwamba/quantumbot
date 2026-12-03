@@ -80,6 +80,8 @@ export const JobSchema = z.object({
     updatedAt: z.string(),
     startedAt: z.string().nullable(),
     finishedAt: z.string().nullable(),
+    executionMode: ExecutionModeSchema.optional(),
+    originalBranch: z.string().optional(),
 })
 export type Job = z.infer<typeof JobSchema>
 

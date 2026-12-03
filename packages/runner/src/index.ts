@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
 import type {
@@ -119,11 +120,23 @@ export class QuantumRunner {
         }
     }
 
+    private async restoreOriginalBranch(job: Job): Promise<void> {
+        if (job.executionMode === 'inplace' && job.originalBranch) {
+            const git = simpleGit(job.repo)
+            await git.checkout(job.originalBranch).catch(err => {
+                logger.warn(
+                    { jobId: job.id, branch: job.originalBranch, error: err.message },
+                    'failed to restore original branch',
+                )
+            })
+        }
+    }
+
     async createJob(request: JobRequest): Promise<Job> {
         const id = crypto.randomUUID()
         const branchSuffix = sanitizeBranchName(request.promptText || id)
         const branchName = `quantumbot/${id.slice(0, 8)}-${branchSuffix || 'task'}`
-        const executionMode = request.executionMode ?? 'isolated'
+        const executionMode = request.executionMode ?? 'inplace'
         const worktreePath =
             executionMode === 'inplace'
                 ? request.repoPath
@@ -166,6 +179,8 @@ export class QuantumRunner {
             updatedAt: now,
             startedAt: null,
             finishedAt: null,
+            executionMode,
+            originalBranch: executionMode === 'inplace' ? currentBranch : undefined,
         }
 
         this.storage.createJobWithAudit(job, {
@@ -225,6 +240,7 @@ export class QuantumRunner {
                     worktreePathCheck.reason ??
                     'Path policy violation',
             })
+            await this.restoreOriginalBranch(job)
             return this.storage.getJob(job.id) as Job
         }
 
@@ -255,6 +271,7 @@ export class QuantumRunner {
                 eventType: 'policy.violation',
                 details: cmdCheck.reason ?? 'Policy violation',
             })
+            await this.restoreOriginalBranch(job)
             return this.storage.getJob(job.id) as Job
         }
 
@@ -368,6 +385,7 @@ export class QuantumRunner {
                 eventType: 'approval.requested',
                 details: 'Worker requested manual review/approval.',
             })
+            await this.restoreOriginalBranch(job)
             return this.storage.getJob(job.id) as Job
         }
 
@@ -386,6 +404,7 @@ export class QuantumRunner {
                 eventType: 'policy.violation',
                 details: workerCommandViolation,
             })
+            await this.restoreOriginalBranch(job)
             return this.storage.getJob(job.id) as Job
         }
 
@@ -400,6 +419,7 @@ export class QuantumRunner {
             finishedAt,
         )
 
+        await this.restoreOriginalBranch(job)
         return this.storage.getJob(job.id) as Job
     }
 
@@ -636,8 +656,15 @@ export class QuantumRunner {
         return output.slice(0, 7000)
     }
 
+    private getArtifactsRoot(job: Job): string {
+        if (job.executionMode === 'inplace') {
+            return path.join(os.homedir(), '.quantumbot', 'artifacts', job.id)
+        }
+        return path.join(job.worktreePath, '.quantumbot', job.id)
+    }
+
     private async prepareArtifacts(job: Job): Promise<RunnerArtifacts> {
-        const artifactsRoot = path.join(job.worktreePath, '.quantumbot', job.id)
+        const artifactsRoot = this.getArtifactsRoot(job)
         ensureDir(artifactsRoot)
 
         const logsPath = path.join(artifactsRoot, 'logs.txt')
@@ -654,6 +681,7 @@ export class QuantumRunner {
     private getArtifactPath(jobId: string, artifactName: string): string {
         const job = this.storage.getJob(jobId)
         if (!job) return ''
-        return path.join(job.worktreePath, '.quantumbot', job.id, artifactName)
+        const artifactsRoot = this.getArtifactsRoot(job)
+        return path.join(artifactsRoot, artifactName)
     }
 }
